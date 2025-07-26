@@ -1,155 +1,136 @@
-# Projeto SenseClima com Integração Node-RED
+# Projeto SenseClima: Monitoramento Ambiental com NB-IoT
 
 ## Resumo
-Este projeto consiste num sistema embarcado de monitoramento ambiental com comunicação remota via MQTT e foco em baixo consumo de energia. O dispositivo, desenvolvido com o microcontrolador iMCP HTNB32L (NB-IoT), mede temperatura e umidade com o sensor DHT22. Os dados são processados e visualizados num dashboard interativo em **Node-RED**, que também permite o controlo remoto do dispositivo.
+Este projeto detalha a implementação de um sistema embarcado para monitoramento ambiental, baseado no microcontrolador iMCP HTNB32L. O dispositivo coleta dados de temperatura e umidade do sensor DHT22, transmite-os via MQTT sobre a rede NB-IoT e implementa uma robusta estratégia de baixo consumo de energia para garantir longa autonomia de bateria. A arquitetura de software, construída sobre um RTOS, é modular e reage a eventos, permitindo o controle remoto do intervalo de medição, o que demonstra uma solução completa e eficiente para aplicações de Internet das Coisas (IoT).
 
 ## 1. Introdução
-O monitoramento contínuo de variáveis ambientais é essencial em diversas áreas, como agricultura, meteorologia e automação. O avanço de dispositivos de Internet das Coisas (IoT) viabiliza a criação de sistemas compactos e autônomos. Neste contexto, o SenseClima foi idealizado para operar com mínima intervenção, fornecendo dados do ambiente por longos períodos.
-
-Para facilitar a visualização e o controlo dos dados coletados, o sistema integra a plataforma **Node-RED**. Ela atua como uma ponte entre o dispositivo e o utilizador final, oferecendo um dashboard dinâmico e em tempo real, eliminando a necessidade de desenvolver uma aplicação web complexa do zero. A proposta visa conciliar robustez, simplicidade de implantação e eficiência energética.
+A crescente demanda por dados ambientais em tempo real para aplicações em agronegócio, cidades inteligentes e meteorologia exige dispositivos de campo que sejam autônomos, confiáveis e de baixo custo. O projeto SenseClima foi desenvolvido para atender a essa necessidade, criando um nó sensor capaz de operar em locais remotos por longos períodos, aproveitando a cobertura e a eficiência energética da rede NB-IoT. A solução foca na captura precisa de dados, na transmissão segura via protocolo MQTT e, crucialmente, na otimização do consumo de energia para maximizar a vida útil da bateria.
 
 ## 2. Arquitetura do Sistema
-A arquitetura foi dividida em três camadas principais: o dispositivo de campo (hardware), a comunicação (MQTT) e a plataforma de visualização e controlo (Node-RED).
+A arquitetura do projeto é dividida em três camadas fundamentais: o dispositivo de campo (hardware), o protocolo de comunicação (MQTT) e a plataforma de backend para visualização e controle (ex: Node-RED).
 
 ### 2.1. Hardware do Sistema
-O projeto do SenseClima foi concebido sobre uma base de componentes otimizados para consumo energético.
-* **Microcontrolador:** iMCP HTNB32L com NB-IoT integrado.
-* **Sensor ambiental:** DHT22 (temperatura e umidade).
-* **Fonte de alimentação:** Bateria Li-Ion 3.7 V.
+O núcleo do hardware foi selecionado para otimizar a relação entre performance e consumo.
+* **Microcontrolador:** iMCP HTNB32L, que integra um processador ARM e um modem celular NB-IoT.
+* **Sensor Ambiental:** DHT22, responsável pela medição de temperatura e umidade.
+* **Fonte de Alimentação:** Sistema alimentado por bateria, projetado para longa duração.
 
-
-*[Figura 1: Diagrama de conexão física com o sensor DHT22]*
+*[Figura 1: Diagrama de blocos do hardware SenseClima]*
 
 ### 2.2. Conectividade e Comunicação
-A comunicação é realizada via MQTT sobre a rede NB-IoT.
-* **Tópicos de Publicação:**
+A comunicação de dados é realizada utilizando o protocolo MQTT, padrão para IoT, sobre a infraestrutura da rede NB-IoT.
+* **Broker MQTT:** `test.mosquitto.org` (utilizado como endpoint para desenvolvimento).
+* **Tópicos de Publicação de Dados (Telemetria):**
     * `hana/externo/senseclima/02/temperature`
     * `hana/externo/senseclima/02/humidity`
-* **Tópico de Subscrição:**
-    * `hana/externo/senseclima/02/interval` (O dispositivo ouve este tópico para receber novos valores de intervalo).
+* **Tópico de Subscrição (Comando e Controle):**
+    * `hana/externo/senseclima/02/interval` (Utilizado para receber, remotamente, o novo intervalo de medição).
 
-*[Figura 2: Fluxo de comunicação MQTT entre o dispositivo, broker e Node-RED]*
-
-### 2.3. Plataforma de Visualização e Controlo (Node-RED)
-O Node-RED, rodando num servidor, é o cérebro da operação no lado do servidor. Ele conecta-se ao mesmo broker MQTT que o dispositivo para receber dados e enviar comandos.
-* **Recepção e Processamento de Dados:** Subscreve aos tópicos de telemetria e formata os dados para exibição.
-* **Visualização:** Utiliza o módulo `node-red-dashboard` para criar uma interface web com medidores e gráficos.
-* **Controlo Remoto:** Permite ao utilizador publicar uma nova mensagem no tópico de controlo para ajustar o ciclo de leitura do dispositivo.
+*[Figura 2: Diagrama do fluxo de comunicação do dispositivo até a plataforma de visualização]*
 
 ## 3. Arquitetura de Software (Firmware)
-O firmware foi desenvolvido de forma modular, utilizando linguagem C sobre o sistema operacional FreeRTOS. A estrutura do projeto segue o padrão:
+O firmware foi desenvolvido em Linguagem C, utilizando o sistema operacional de tempo real (RTOS) FreeRTOS e o SDK do fabricante. A estrutura de arquivos é modular, separando as responsabilidades.
 
 ```
-├── Firmware/
-│   ├── Applications/
-│   │   └── SenseClima/      # Contém todo o código-fonte da nossa aplicação SenseClima
-│   │       ├── Inc/         # Arquivos de cabeçalho (.h)
-│   │       │   ├── HT_BSP_Custom.h
-│   │       │   ├── HT_DHT22.h
-│   │       │   ├── HT_GPIO_Api.h
-│   │       │   ├── HT_MQTT_Api.h
-│   │       │   ├── HT_Peripheral_Config.h
-│   │       │   ├── HT_SenseClima.h
-│   │       │   └── main.h
-│   │       ├── Src/         # Arquivos-fonte (.c)
-│   │       │   ├── HT_BSP_Custom.c
-│   │       │   ├── HT_DHT22.c
-│   │       │   ├── HT_GPIO_Api.c
-│   │       │   ├── HT_MQTT_Api.c
-│   │       │   ├── HT_SenseClima.c
-│   │       │   └── main.c
-│   │       └── Makefile
-│   └── SDK/                 # O Kit de Desenvolvimento de Software (SDK) do fabricante
-│       └── ...
+├── Applications/
+│   └── SenseClima/
+│       ├── Inc/                  # Arquivos de cabeçalho (.h)
+│       │   ├── HT_SenseClima.h   # Funções e tipos da aplicação principal
+│       │   └── main.h            # Funções e tipos do ponto de entrada
+│       └── Src/                  # Arquivos-fonte (.c)
+│           ├── HT_SenseClima.c   # Lógica da máquina de estados, tarefas e MQTT
+│           └── main.c            # Inicialização do sistema, RTOS e rede NB-IoT
+└── SDK/
+    └── ...                     # Drivers e bibliotecas do fabricante
 ```
 
 ## 4. Descrição dos Módulos
 
-### 4.1. Módulo do Sensor DHT22 (`HT_DHT22.c/.h`)
-Responsável pela leitura dos dados ambientais, controlando o protocolo proprietário do sensor e validando os dados por checksum. Em caso de falha, publica "NaN" via MQTT.
+### 4.1. Módulo de Inicialização (`main.c`)
+Este é o ponto de entrada do firmware. Suas principais funções são:
+* Inicializar o hardware da placa (BSP) e o kernel do RTOS.
+* Criar a tarefa principal da aplicação (`HT_MQTTExampleTask`).
+* Configurar a conexão com a operadora de celular, definindo a APN (`HT_SetConnectioParameters`).
+* Implementar o *callback* `registerPSUrcCallback` para tratar eventos assíncronos da rede (ex: SIM Card pronto, rede ativada).
+* Aguardar a confirmação de que a rede está ativa e com IP válido antes de passar o controle para a aplicação principal.
 
-*[Figura 3: Diagrama de comunicação com o DHT22]*
-
-### 4.2. Módulo de GPIO (`HT_GPIO_Api.c/.h`)
-Provê abstração para controlo de pinos digitais, incluindo inicialização, escrita, leitura e uso como fonte de despertar (wakeup source).
-
-### 4.3. Módulo MQTT (`HT_MQTT_Api.c/.h`)
-Gere toda a comunicação com o broker MQTT, incluindo conexão, publicação, subscrição e tratamento de mensagens recebidas via callbacks.
-
-### 4.4. Módulo BSP Personalizado (`HT_BSP_Custom.c/.h`)
-O Board Support Package configura o ambiente de execução, realizando a inicialização de clocks, periféricos, console UART e carregamento de parâmetros salvos em memória flash.
-
-### 4.5. Módulo Principal da Aplicação (`HT_SenseClima.c/.h`)
-Organiza a lógica de operação, gere as tarefas, publica os dados, implementa a máquina de estados e controla o modo de sono profundo.
-
-### 4.6. Arquivo de Entrada Principal (`main.c/.h`)
-Ponto de entrada do firmware. Inicializa todos os módulos, configura a rede NB-IoT e dá início à execução da tarefa principal (`HT_SenseClimaTask`).
-
-### 4.7. Fluxo de Lógica no Node-RED
-O fluxo no Node-RED é a contraparte do firmware no servidor. Ele é composto por:
-* **Nós `MQTT In`:** Conectados aos tópicos de temperatura e umidade para receber os dados.
-* **Nós `Function`:** Processam os dados recebidos (ex: convertem string para número).
-* **Nós de Dashboard (`Gauge`, `Chart`):** Exibem os dados em tempo real e em gráficos de histórico.
-* **Nós de Controlo (`Text Input`, `MQTT Out`):** Capturam a entrada do utilizador para o novo intervalo e publicam no tópico de controlo.
-
-*[Figura 4: Terminal MQTT com publicações ao vivo e fluxo do Node-RED]*
+### 4.2. Módulo da Aplicação (`HT_SenseClima.c`)
+Este módulo contém a lógica de negócio do SenseClima.
+* Implementa a máquina de estados que gerencia o ciclo de operação (ex: `HT_Fsm`).
+* Cria e gerencia as tarefas do RTOS, como `HT_DhtThread` para a leitura do sensor e `HT_YieldThread` para o processamento em background do MQTT.
+* Realiza a conexão com o broker MQTT e a subscrição no tópico de controle.
+* A tarefa principal (`HT_DhtThread`) executa o ciclo de ler o sensor, publicar os dados e acionar o modo de hibernação.
+* Processa os comandos recebidos para alterar o intervalo de medição através da função `interval_manager`.
 
 ## 5. Processo de Desenvolvimento e Prototipagem
 
-### 5.1. Uso do ESP32 para Validação Inicial
-Antes de migrar o desenvolvimento para o hardware final (iMCP HTNB32L), foi utilizada uma placa de desenvolvimento **ESP32** para a prototipagem e validação inicial das funcionalidades core do projeto.
+### 5.1. Validação de Conceito com ESP32
+Para acelerar o desenvolvimento e validar os componentes principais de forma isolada, uma fase inicial de prototipagem foi realizada com uma placa **ESP32**. Esta etapa permitiu testar de forma isolada e rápida:
+* A interface com o sensor **DHT22**, garantindo a correta leitura dos dados.
+* A comunicação com o broker **MQTT** via Wi-Fi, validando o fluxo de publicação dos dados.
 
-A escolha do ESP32 para esta fase se deu pelos seguintes motivos:
-* **Familiaridade e Agilidade:** A vasta documentação, o grande número de bibliotecas prontas (especialmente para o sensor DHT22 e para o protocolo MQTT sobre Wi-Fi) e a familiaridade prévia com o ambiente de desenvolvimento (Arduino IDE / PlatformIO) permitiram um desenvolvimento rápido.
-* **Validação Rápida da Lógica:** Foi possível validar de forma isolada e eficiente a lógica de leitura do sensor, o tratamento dos dados e a comunicação com o broker MQTT, garantindo que o fluxo de dados principal estava correto antes de lidar com as complexidades da rede NB-IoT e do SDK específico do iMCP.
-* **Foco Sequencial:** Essa abordagem permitiu dividir o projeto em duas grandes etapas:
-    1.  **Prova de Conceito (ESP32):** Garantir que a leitura do sensor e a publicação MQTT funcionavam como esperado.
-    2.  **Implementação Final (iMCP HTNB32L):** Portar a lógica validada e focar nos desafios específicos da nova plataforma.
+Essa abordagem garantiu que a lógica de negócio estava funcional antes de ser portada para o ambiente do iMCP HTNB32L, que possui um SDK e uma camada de rede mais complexos.
 
-### 5.2. Criação de Placa Dedicada
-Após a validação da lógica, o passo seguinte foi criar um hardware mais permanente e compacto. Para isso, foi desenvolvida uma **placa dedicada, soldada manualmente numa placa universal**, integrando todos os componentes necessários para uma operação autônoma.
+### 5.2. Montagem do Protótipo em Placa Universal
+Após a validação da lógica, foi montado um protótipo físico robusto em uma **placa padrão universal soldada manually**. Esta placa integrou o iMCP HTNB32L, o sensor DHT22 e os componentes de alimentação, criando uma unidade de teste confiável e compacta, essencial para a fase de depuração do firmware e validação do hardware.
 
-A placa customizada inclui:
-* O microcontrolador **iMCP HTNB32L**.
-* O sensor de temperatura e umidade **DHT22**.
-* Um suporte para **bateria 18650**, garantindo longa autonomia.
-* Um **conversor serial-USB**, para facilitar a programação e a depuração do firmware.
-
-Esta etapa foi crucial para:
-* **Robustez:** Substituir as conexões voláteis de uma protoboard por soldas permanentes, criando um protótipo físico muito mais confiável.
-* **Compactação:** Montar todos os componentes num formato reduzido, mais próximo de um produto final.
-* **Validação do Hardware:** Testar na prática o circuito completo, incluindo a gestão de energia e a comunicação, num ambiente customizado.
-
-*[Imagem da placa universal soldada com o iMCP HTNB32L]*
-**Figura: Protótipo do SenseClima em placa universal.**
-
-Essa estratégia de prototipagem (ESP32 -> Placa Universal -> PCB Final) acelerou o desenvolvimento e reduziu os riscos, permitindo que os problemas fossem resolvidos em etapas bem definidas.
+*[Figura 3: Imagem do protótipo físico montado em placa universal]*
 
 ## 6. Estratégias de Baixo Consumo
-Um dos principais desafios foi maximizar a autonomia do dispositivo operando com bateria. Para isso, foram adotadas as seguintes estratégias:
-* Modo de sono profundo (hibernate) entre ciclos de leitura.
-* Temporizador interno (RTC) para agendamento da próxima execução.
-* Redução da frequência de operação do sistema quando ocioso.
-* Reconexão condicional à rede MQTT apenas quando necessário.
-
-*[Figura 5: Consumo de corrente em modo de baixo consumo]*
+A autonomia da bateria é um requisito fundamental. O firmware implementa as seguintes técnicas para minimizar o consumo de energia:
+* **Modo de Hibernação:** Entre os ciclos de medição e envio, o dispositivo entra no modo de sono profundo (`SLP_HIB_STATE`), desligando a maioria dos periféricos e o processador. A função `sleepWithMode` é central para esta estratégia.
+* **Despertar com RTC:** O microcontrolador é despertado da hibernação por um temporizador de hardware (RTC - Real-Time Clock), configurado com o valor de `interval_ms`. Esta é a forma mais eficiente de implementar ciclos de sono programados.
+* **Gerenciamento de Tarefas:** Tarefas de background, como a `HT_YieldThread` do MQTT, são finalizadas antes de entrar em modo de sono para evitar consumo desnecessário.
 
 ## 7. Resultados Obtidos
-Após testes em bancada e campo, os principais resultados observados foram:
-* Transmissão confiável via MQTT em intervalos definidos.
-* Estabilidade do sistema mesmo após longos períodos de operação contínua.
-* Controlo remoto funcional do intervalo de leitura através do dashboard Node-RED.
+A implementação e os testes do protótipo confirmaram o sucesso do projeto:
+* O dispositivo transmite os dados de temperatura e umidade para o broker MQTT de forma estável e confiável.
+* O controle remoto do intervalo de medição foi validado com sucesso.
+* O consumo de energia no modo de hibernação é extremamente baixo, projetando uma longa vida útil para a bateria.
 
-*[Figura 6: Gráfico de dados recebidos no broker / Dashboard do Node-RED]*
+*[Figura 4: Gráfico de temperatura exibido em um dashboard, alimentado pelos dados do SenseClima]*
 
 ## 8. Conclusão
-O projeto SenseClima demonstrou ser uma solução viável e eficiente para monitoramento de variáveis do ambiente em cenários IoT. A combinação de sensores, comunicação em rede e técnicas de economia de energia, aliada a uma plataforma de visualização flexível como o Node-RED, resultou em um dispositivo compacto, confiável e de fácil manutenção.
+O projeto SenseClima resultou em uma solução de IoT completa e funcional, demonstrando a viabilidade do uso do iMCP HTNB32L para monitoramento ambiental remoto. A arquitetura de software modular, o processo de desenvolvimento iterativo e a implementação cuidadosa das estratégias de baixo consumo resultaram em um sistema robusto, eficiente e pronto para aplicações no mundo real.
 
-Sua arquitetura modular também o torna flexível para expansões futuras.
+## 9. Anexo: Código-Chave da Aplicação (HTNB32L)
+Abaixo, um trecho do módulo `HT_SenseClima.c` que ilustra a lógica da tarefa principal, responsável por ler o sensor, publicar os dados e iniciar o modo de hibernação.
 
-## 9. Trabalhos Futuros
-Entre as melhorias planeadas, destacam-se:
-* Otimização avançada dos algoritmos de economia de energia.
-* Implementação de um sistema de alertas e notificações no Node-RED (ex: via e-mail ou Telegram).
-* Integração com sistemas de armazenamento de dados, como InfluxDB, para análise histórica.
-* Adição de novos sensores ou integração com painéis solares para autonomia total.
+```c
+static void HT_DhtThread(void *arg) {
+    float temp, humi;
+    char tempString[10], humString[10];
+    int count = 0;
+    int attempt = 0;
+
+    while (1)
+    {
+        int dht_status = DHT22_Read(&temp, &humi);
+        
+        // Se houver muitas falhas, reporta erro e hiberna
+        if(attempt > 60){
+            printf("\nDht com problemas\n");
+            // ... (lógica para publicar "error" via MQTT)
+            sleepWithMode(SLP_HIB_STATE);
+        }
+        
+        // Após 10 leituras com sucesso, publica e hiberna
+        if(count >= 10) {
+            printf("\ntemp %s*C | hum %s %%\n", tempString, humString);
+
+            // ... (lógica para garantir conexão e publicar tempString e humString)
+
+            printf("\nProcesso para deep sleep\n");
+            sleepWithMode(SLP_HIB_STATE);
+        }
+        
+        if(dht_status == 0){
+            sprintf(tempString, "%d.%d", ((int)(temp*10))/10, ((int)(temp*10))%10);
+            sprintf(humString, "%d.%d", ((int)(humi*10))/10, ((int)(humi*10))%10);
+            count++;
+        }
+
+        attempt++; 
+        osDelay(1000);
+    }
+}
