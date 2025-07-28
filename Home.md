@@ -15,6 +15,8 @@ O núcleo do hardware foi selecionado para otimizar a relação entre performanc
 * **Sensor Ambiental:** DHT22, responsável pela medição de temperatura e umidade.
 * **Fonte de Alimentação:** Sistema alimentado por bateria, projetado para longa duração.
 
+<img width="986" height="239" alt="image" src="https://github.com/user-attachments/assets/96e5f9a9-e88f-46a3-beea-847435d66228" />
+
 *[Figura 1: Diagrama de blocos do hardware SenseClima]*
 
 ### 2.2. Conectividade e Comunicação
@@ -26,6 +28,7 @@ A comunicação de dados é realizada utilizando o protocolo MQTT, padrão para 
 * **Tópico de Subscrição (Comando e Controle):**
     * `hana/externo/senseclima/02/interval` (Utilizado para receber, remotamente, o novo intervalo de medição).
 
+<img width="553" height="347" alt="image" src="https://github.com/user-attachments/assets/e2cfd6c8-9af6-4de3-ba06-ea7c60d69aba" />
 *[Figura 2: Diagrama do fluxo de comunicação do dispositivo até a plataforma de visualização]*
 
 ## 3. Arquitetura de Software (Firmware)
@@ -74,6 +77,7 @@ Essa abordagem garantiu que a lógica de negócio estava funcional antes de ser 
 ### 5.2. Montagem do Protótipo em Placa Universal
 Após a validação da lógica, foi montado um protótipo físico robusto em uma **placa padrão universal soldada manually**. Esta placa integrou o iMCP HTNB32L, o sensor DHT22 e os componentes de alimentação, criando uma unidade de teste confiável e compacta, essencial para a fase de depuração do firmware e validação do hardware.
 
+![Imagem do WhatsApp de 2025-07-24 à(s) 20 32 57_6b072907](https://github.com/user-attachments/assets/6eb56a73-5e31-42ff-b458-b3bea1421dca)
 *[Figura 3: Imagem do protótipo físico montado em placa universal]*
 
 ## 6. Estratégias de Baixo Consumo
@@ -88,6 +92,7 @@ A implementação e os testes do protótipo confirmaram o sucesso do projeto:
 * O controle remoto do intervalo de medição foi validado com sucesso.
 * O consumo de energia no modo de hibernação é extremamente baixo, projetando uma longa vida útil para a bateria.
 
+<img width="434" height="328" alt="image" src="https://github.com/user-attachments/assets/d454d158-8dfe-44c9-a139-f8c52ccf7c20" />
 *[Figura 4: Gráfico de temperatura exibido em um dashboard, alimentado pelos dados do SenseClima]*
 
 ## 8. Conclusão
